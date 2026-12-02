@@ -186,6 +186,7 @@ Implement these methods independently when the backend can answer them:
 | `list_chunk_inventory(*, cursor=None, limit=1000)` | `ChunkInventoryPage` | Complete pagination of real `ChunkInventoryEntry(chunk_id, doc_id, doc_chunk_index)` values, excluding text and vectors. `doc_chunk_index=None` when the position can only be read with the payload (unknown, never guessed); the lite check then compares document membership only. |
 | `get_chunks(chunk_ids)` | `dict[str, ChunkRecord]` | Direct fetch of selected IDs for optional text sampling. Missing IDs are absent. |
 | `check_snapshot(snapshot_at)` | `SnapshotValidity` | Authoritative corpus mutation history since an ISO 8601 timestamp with timezone. |
+| `record_dataset_baseline(dataset_dir)`, `dataset_sync_status(dataset_dir, *, check=True)`, `dataset_sync_changes(dataset_dir)` | summary, `DatasetSyncStatus`, mapping | A baseline taken during the pull, stored with the Dataset; later, in / out of sync and what changed. See contract.md "Dataset sync status". |
 
 `ChunkCounter`, `ChunkInventoryReader`, and `SnapshotValidator` are available
 from `rag_connector`, as are their value types. Count and inventory must use

@@ -76,6 +76,58 @@ class SnapshotValidity:
             raise ValueError("Snapshot validity detail must be a string")
 
 
+DATASET_SYNC_STATUSES = ("in_sync", "out_of_sync", "unknown")
+
+
+@dataclass(frozen=True, slots=True)
+class DatasetSyncStatus:
+    """Whether a frozen Dataset still matches the backend it was pulled from,
+    by the connector's own evidence.
+
+    Distinct from :class:`SnapshotValidity`, which answers from authoritative
+    mutation history since a timestamp. This compares what the connector
+    recorded with the Dataset when it was created (its *baseline*, written by
+    ``record_dataset_baseline``) with the backend now.
+
+    in_sync: what the connector compares (``evidence``) has not changed since
+    the baseline. Proof of no corpus change only when ``authoritative``.
+    out_of_sync: something compared changed since the baseline; ``changes``
+    counts it by kind and ``dataset_sync_changes`` gives the detail.
+    unknown: no baseline in this Dataset, or no check has run yet.
+
+    ``checked_at`` / ``baseline_at`` are ISO 8601 UTC. ``next_step`` is a short
+    instruction for a person ("refresh the Dataset (a new pull)"), or "".
+    """
+
+    status: Literal["in_sync", "out_of_sync", "unknown"]
+    detail: str = ""
+    evidence: str = ""
+    authoritative: bool = False
+    checked_at: str | None = None
+    baseline_at: str | None = None
+    changes: Mapping[str, int] = field(default_factory=dict)
+    next_step: str = ""
+
+    def __post_init__(self):
+        if self.status not in DATASET_SYNC_STATUSES:
+            raise ValueError(f"Invalid dataset sync status {self.status!r}")
+        for name in ("detail", "evidence", "next_step"):
+            if not isinstance(getattr(self, name), str):
+                raise ValueError(f"DatasetSyncStatus.{name} must be a string")
+        if not isinstance(self.authoritative, bool):
+            raise ValueError("DatasetSyncStatus.authoritative must be a bool")
+        if not isinstance(self.changes, Mapping) or not all(
+                isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool)
+                for k, v in self.changes.items()):
+            raise ValueError("DatasetSyncStatus.changes must map str to int")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"status": self.status, "detail": self.detail, "evidence": self.evidence,
+                "authoritative": self.authoritative, "checked_at": self.checked_at,
+                "baseline_at": self.baseline_at, "changes": dict(self.changes),
+                "next_step": self.next_step}
+
+
 @dataclass(frozen=True, slots=True)
 class DatasetRef:
     """One selectable dataset a connector can be bound to and read.

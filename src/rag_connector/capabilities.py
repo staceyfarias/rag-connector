@@ -11,6 +11,7 @@ from .models import (
     ChunkPage,
     ConnectorHealth,
     DatasetRef,
+    DatasetSyncStatus,
     EmbeddingBatch,
     EmbeddingSpaceDescriptor,
     SnapshotValidity,
@@ -45,6 +46,22 @@ class HealthCapability(Protocol):
 @runtime_checkable
 class SnapshotValidator(Protocol):
     def check_snapshot(self, snapshot_at: str) -> SnapshotValidity: ...
+
+
+@runtime_checkable
+class DatasetSyncChecker(Protocol):
+    """Store a baseline with a Dataset at pull time; later say whether the
+    Dataset is still in sync with the backend, and what changed.
+
+    The three methods go together. Hosts check support with
+    ``supports(pipeline, "dataset_sync_status")``.
+    """
+
+    def record_dataset_baseline(self, dataset_dir: str) -> Mapping[str, Any]: ...
+
+    def dataset_sync_status(self, dataset_dir: str, *, check: bool = True) -> DatasetSyncStatus: ...
+
+    def dataset_sync_changes(self, dataset_dir: str) -> Mapping[str, Any]: ...
 
 
 @runtime_checkable
