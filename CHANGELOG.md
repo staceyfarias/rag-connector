@@ -2,6 +2,21 @@
 
 Notable changes to rag-connector. Dates are the day the work landed.
 
+## 0.3.0a3 — 2026-12-02
+
+- **Dataset sync status** (new, independently optional capability,
+  `DatasetSyncChecker`). A connector stores a baseline with a Dataset during
+  the pull it was written from (`record_dataset_baseline`), and later says
+  whether the Dataset is still in sync with its backend
+  (`dataset_sync_status` → `DatasetSyncStatus`: `in_sync` / `out_of_sync` /
+  `unknown`, with the evidence compared, whether it is authoritative, change
+  counts and a next step) and what changed (`dataset_sync_changes`). Distinct
+  from `check_snapshot`, which answers from mutation history since a
+  timestamp. `export_dataset_from_connector` and `sync_dataset` call the
+  baseline hook when a pipeline implements it; a failure raises
+  `DatasetBaselineError`, carrying the Dataset as written. See contract.md,
+  "Dataset sync status".
+
 ## 0.3.0a2 — 2026-11-19
 
 - **Fix: `SearchIndex.sql` on Python 3.10.** After one `sql()` call every
