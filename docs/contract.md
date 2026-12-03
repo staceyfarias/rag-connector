@@ -537,6 +537,43 @@ frozen Dataset, or creation of a fresh Dataset. That choice belongs to the host.
 The Reference RAG leaves this capability unsupported rather than guessing from
 Chroma counts or metadata.
 
+### Dataset sync status
+
+A connector that can describe its backend cheaply (a content listing, version
+numbers, publish dates) can tell a host whether a frozen Dataset is still in
+sync, and what changed, without a full pull. Three independently optional
+methods, implemented together (`DatasetSyncChecker`):
+
+| Method | Returns | When |
+|---|---|---|
+| `record_dataset_baseline(dataset_dir)` | JSON-serializable summary | right after a Dataset is written from this pipeline's last corpus read |
+| `dataset_sync_status(dataset_dir, *, check=True)` | `DatasetSyncStatus` | `check=True`: ask the backend now and store the result; `check=False`: the last stored result, no backend call |
+| `dataset_sync_changes(dataset_dir)` | JSON-serializable mapping | the detail behind the last stored check |
+
+Rules:
+
+- The baseline is evidence taken **during the pull** the Dataset was written
+  from, never fetched afterwards: a later fetch describes the backend after
+  the pull. It and every check result live only in the connector's
+  `extensions/<tool>/` area, never the core.
+- `DatasetSyncStatus.status` is `in_sync`, `out_of_sync` or `unknown` (no
+  baseline in the Dataset, or no check yet). `evidence` names what is compared;
+  `in_sync` proves no corpus change only when `authoritative` is true. This is
+  not `check_snapshot`, which answers from mutation history since a timestamp.
+- `changes` counts what changed by kind (`{"modules_changed": 2}`);
+  `next_step` is a short instruction for a person, or empty.
+- Backend failures raise; a failed check is never `in_sync`.
+
+`export_dataset_from_connector` and `sync_dataset` call
+`record_dataset_baseline` when the pipeline implements it (sync after the new
+Dataset is in place). A host that writes a Dataset from `pull_all_chunks`
+itself calls `rag_connector.dataset.record_dataset_baseline(pipeline, dir,
+dataset)`. A baseline failure raises `DatasetBaselineError`, carrying the
+Dataset as written: the Dataset is valid, and its status is `unknown`. Hosts
+check support with `supports(pipeline, "dataset_sync_status")`. Refreshing an
+out-of-sync Dataset is a sync into a new Dataset (`sync_dataset`); the source
+is never changed.
+
 ### Declared prompt templates
 
 `generate()` builds its prompt internally and reports it afterwards as the

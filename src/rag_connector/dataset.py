@@ -50,6 +50,7 @@ __all__ = [
     "DATASET_SPEC_ID",
     "DATASET_SPEC_VERSION",
     "Dataset",
+    "DatasetBaselineError",
     "DatasetIntegrityError",
     "EXTENSION_ENVELOPE_FILE",
     "ExtensionEnvelope",
@@ -61,6 +62,7 @@ __all__ = [
     "compute_core_sha256",
     "dataset_id_for_inventory",
     "export_dataset_from_connector",
+    "record_dataset_baseline",
     "exported_chunking",
     "list_analyses",
     "list_extensions",
@@ -562,6 +564,7 @@ def export_dataset_from_connector(
     name: str,
     created_at: str | None = None,
     derived_from: Dataset | None = None,
+    record_baseline: bool = True,
 ) -> Dataset:
     """Freeze a connector's whole corpus, as its system chunked it, into a Dataset.
 
@@ -575,9 +578,14 @@ def export_dataset_from_connector(
 
     ``derived_from`` is passed to :func:`write_dataset_folder`; see
     :func:`rag_connector.sync.sync_dataset` for taking a copy of a Dataset.
+
+    With ``record_baseline`` (the default), a pipeline that implements
+    ``record_dataset_baseline`` stores its baseline in the new Dataset
+    (:func:`record_dataset_baseline`); its failure raises
+    :class:`DatasetBaselineError`, which carries the Dataset as written.
     """
     chunks = pipeline.pull_all_chunks()
-    return write_dataset_folder(
+    dataset = write_dataset_folder(
         out_dir,
         chunks,
         name=name,
@@ -585,6 +593,38 @@ def export_dataset_from_connector(
         created_at=created_at,
         derived_from=derived_from,
     )
+    if record_baseline:
+        record_dataset_baseline(pipeline, out_dir, dataset)
+    return dataset
+
+
+class DatasetBaselineError(RuntimeError):
+    """A Dataset was written, but the connector could not store its sync
+    baseline in it. ``dataset`` is the Dataset as written (valid, without a
+    baseline: its sync status is ``unknown``); the cause is chained."""
+
+    def __init__(self, message: str, *, dataset: Dataset, sync: Any = None):
+        super().__init__(message)
+        self.dataset = dataset
+        self.sync = sync
+
+
+def record_dataset_baseline(pipeline: RagPipeline, out_dir: str | os.PathLike[str],
+                            dataset: Dataset, *, sync: Any = None) -> Any:
+    """Call ``pipeline.record_dataset_baseline(out_dir)`` when the pipeline
+    implements it (returns its summary, else ``None``). For hosts that write
+    a Dataset from ``pull_all_chunks`` themselves. Any failure is raised as
+    :class:`DatasetBaselineError` carrying ``dataset``."""
+    from .capabilities import supports
+
+    if not supports(pipeline, "record_dataset_baseline"):
+        return None
+    try:
+        return pipeline.record_dataset_baseline(str(out_dir))
+    except Exception as exc:
+        raise DatasetBaselineError(
+            f"Dataset {dataset.dataset_id} was written, but the connector could not "
+            f"store its sync baseline: {exc}", dataset=dataset, sync=sync) from exc
 
 
 # ---------------------------------------------------------------------------

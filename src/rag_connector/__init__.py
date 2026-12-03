@@ -23,6 +23,7 @@ from .capabilities import (
     ChunkVectorReader,
     ContentPublisher,
     DatasetLister,
+    DatasetSyncChecker,
     DeclaredPromptGenerator,
     HealthCapability,
     IndexIntrospector,
@@ -89,7 +90,9 @@ from .models import (
     ChunkPage,
     ConnectorDescriptor,
     ConnectorHealth,
+    DATASET_SYNC_STATUSES,
     DatasetRef,
+    DatasetSyncStatus,
     EmbeddingBatch,
     EmbeddingSpaceDescriptor,
     RetrievalResult,
@@ -141,6 +144,9 @@ from .run_snapshot import (
 )
 
 __all__ = [
+    "DATASET_SYNC_STATUSES",
+    "DatasetSyncChecker",
+    "DatasetSyncStatus",
     "SnapshotValidator",
     "SnapshotValidity",
     "ChunkCounter",

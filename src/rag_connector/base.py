@@ -42,7 +42,8 @@ from .errors import ConnectorContractError, UnsupportedCapability
 if TYPE_CHECKING:  # ``models`` imports FROM this module, so the runtime import
     from collections.abc import Mapping, Sequence
 
-    from .models import ChunkInventoryPage, ChunkPage, DatasetRef, SnapshotValidity
+    from .models import (ChunkInventoryPage, ChunkPage, DatasetRef, DatasetSyncStatus,
+                         SnapshotValidity)
 
     # ``prompts`` imports FROM this module too, so the dependency runs one way
     # only: prompts -> base at runtime, base -> prompts for annotations. With
@@ -513,6 +514,44 @@ class RagPipeline(ABC):
         """
         raise UnsupportedCapability(
             f"{type(self).__name__} cannot validate a snapshot timestamp"
+        )
+
+    # -- Dataset sync: a baseline stored with the Dataset, checked later --
+    def record_dataset_baseline(self, dataset_dir: str) -> Mapping[str, Any]:
+        """Store this pipeline's baseline in a Dataset just written from its
+        last ``pull_all_chunks`` (or a ``list_chunks`` walk).
+
+        Independently optional, with ``dataset_sync_status`` and
+        ``dataset_sync_changes``. The baseline is evidence the connector took
+        during that pull, never fetched afterwards (it would describe the
+        backend after the pull). It is written only under
+        ``extensions/<connector tool>/`` (``write_extension_envelope``), never
+        into the core. Returns a JSON-serializable summary. A failure raises;
+        the Dataset itself stays as written.
+        """
+        raise UnsupportedCapability(
+            f"{type(self).__name__} records no Dataset baseline"
+        )
+
+    def dataset_sync_status(self, dataset_dir: str, *, check: bool = True) -> DatasetSyncStatus:
+        """Is the Dataset still in sync with this pipeline's backend?
+
+        ``check=True`` asks the backend now, compares with the Dataset's
+        baseline and stores the result in the connector's extension area.
+        ``check=False`` returns the last stored result without contacting the
+        backend. No baseline, or no check yet, is ``unknown`` with a
+        ``next_step``. Backend failures raise. Never changes the core.
+        """
+        raise UnsupportedCapability(
+            f"{type(self).__name__} cannot check a Dataset's sync"
+        )
+
+    def dataset_sync_changes(self, dataset_dir: str) -> Mapping[str, Any]:
+        """The detail behind the last stored ``dataset_sync_status`` check:
+        a JSON-serializable mapping of what changed (empty lists when in sync).
+        Reads stored results only; never contacts the backend."""
+        raise UnsupportedCapability(
+            f"{type(self).__name__} cannot report Dataset sync changes"
         )
 
     def count_chunks(self) -> int:

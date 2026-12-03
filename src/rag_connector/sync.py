@@ -45,7 +45,12 @@ from .audit import (
     connection_sha256,
 )
 from .base import RagPipeline
-from .dataset import Dataset, export_dataset_from_connector, read_dataset_folder
+from .dataset import (
+    Dataset,
+    export_dataset_from_connector,
+    read_dataset_folder,
+    record_dataset_baseline,
+)
 
 __all__ = [
     "SYNCS_DIR",
@@ -170,7 +175,7 @@ def sync_dataset(
         written = export_dataset_from_connector(
             pipeline, staging, connector_type=connector_type,
             name=name or source_dataset.name, created_at=when,
-            derived_from=source_dataset,
+            derived_from=source_dataset, record_baseline=False,
         )
         record: dict[str, Any] = {
             "sync_id": sync_id,
@@ -222,8 +227,11 @@ def sync_dataset(
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
-    return DatasetSync(dataset=read_dataset_folder(target), record=record,
-                       path=target / SYNCS_DIR / sync_id)
+    result = DatasetSync(dataset=read_dataset_folder(target), record=record,
+                         path=target / SYNCS_DIR / sync_id)
+    # After the move, so a baseline failure never discards the new Dataset.
+    record_dataset_baseline(pipeline, target, result.dataset, sync=result)
+    return result
 
 
 def list_syncs(folder: str | os.PathLike[str]) -> list[Mapping[str, Any]]:
