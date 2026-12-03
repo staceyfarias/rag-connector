@@ -85,12 +85,12 @@ from .filters import (
     validate_filter,
 )
 from .models import (
+    DATASET_SYNC_STATUSES,
     ChunkInventoryEntry,
     ChunkInventoryPage,
     ChunkPage,
     ConnectorDescriptor,
     ConnectorHealth,
-    DATASET_SYNC_STATUSES,
     DatasetRef,
     DatasetSyncStatus,
     EmbeddingBatch,

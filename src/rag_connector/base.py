@@ -42,8 +42,13 @@ from .errors import ConnectorContractError, UnsupportedCapability
 if TYPE_CHECKING:  # ``models`` imports FROM this module, so the runtime import
     from collections.abc import Mapping, Sequence
 
-    from .models import (ChunkInventoryPage, ChunkPage, DatasetRef, DatasetSyncStatus,
-                         SnapshotValidity)
+    from .models import (
+        ChunkInventoryPage,
+        ChunkPage,
+        DatasetRef,
+        DatasetSyncStatus,
+        SnapshotValidity,
+    )
 
     # ``prompts`` imports FROM this module too, so the dependency runs one way
     # only: prompts -> base at runtime, base -> prompts for annotations. With
