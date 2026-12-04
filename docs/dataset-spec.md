@@ -616,6 +616,68 @@ instance (`connector_type`, `connection_sha256`, and the application's own
 (`chunk_count`, `chunk_inventory_sha256`). An audit is recorded only in the
 Dataset whose core it was made against.
 
+## Comparisons — `.rag-connector/comparisons/`
+
+A comparison reads two Datasets from disk, an **older** and a **newer** one
+taken from another copy of the same documents (another environment, an index
+rebuild, a re-chunk), and records which documents and chunks are the same
+text. It needs no connector and no network, and changes nothing but its own
+record, written in the **newer** Dataset:
+
+```
+.rag-connector/
+  comparisons/<comparison-id>/
+    comparison.json             the verdict, counts, parameters, one entry
+                                per document
+    chunks.jsonl                one row per older chunk, plus one per newer
+                                chunk no older chunk matched
+```
+
+Its use: work keyed to the older Dataset's chunk ids (a Test Set's answer key)
+is carried to the newer one by the tool that owns that work, using the
+comparison's document and chunk maps. API `compare_datasets(old, new)`,
+command `rag-connector dataset compare OLD NEW`.
+
+**Chunks** match by the audit's rules ([Audits](#audits--rag-connectoraudits)):
+the same id, then the exact text one for one, never by position. Then, inside
+each matched document pair, a text left ambiguous corpus-wide (a duplicated
+document, a repeated chunk) is assigned when the pair holds it as often on
+each side, in document order. Chunk statuses are the audit's, with `new_`
+naming the newer side (`new_chunk_id`, `new_doc_id`).
+
+**Documents** match in this order, never by name alone:
+
+1. the same `doc_id`;
+2. every older chunk that matched by id or text lies in one newer document,
+   which no other older document claims the same way;
+3. **containment**: at least 90% of the older document's text lies in exactly
+   one newer document, which no other older document also claims;
+4. a `doc_key` the caller names (`source_file` or a metadata key), only to
+   break a tie left by 2 or 3.
+
+Text is compared as **shingles** of 8 whitespace-separated words, taken within
+each chunk and looked up in the other document's whole text, so chunk
+boundaries and overlaps on either side are not differences. Case and
+punctuation count; whitespace does not. A chunk shorter than 8 words is
+looked up whole.
+
+| Document status | Means |
+| --- | --- |
+| `same_text` | Every chunk's exact text is found again, one for one, in the matched document; ids may differ. |
+| `rechunked` | The matched document holds the same text, cut into other chunks (both shares 1.0). |
+| `changed` | Matched, but the text itself differs. `old_in_new` and `new_in_old` give the shares. |
+| `ambiguous` | Several candidates; not assigned. `identical_candidates` says every candidate is the same text (a byte-identical duplicate document); `identical_candidates_same_chunks` that it is also cut the same way. |
+| `removed` | No newer document holds it. |
+| `added` | A newer document no older document matched or claims. |
+
+**Verdict**, one per comparison: `identical` (same chunk inventory);
+`ids_changed_only` (every document `same_text`, or an identical copy cut the
+same way; no document or chunk added); `same_documents` (every document
+`same_text`, `rechunked` or an identical copy; no document added);
+`content_changed` (anything else, while at least half the older documents
+matched); `different_corpus` (fewer than half matched). The parameters (8
+words, 0.9) are recorded in every comparison.
+
 ## Lite sanity checks
 
 `rag_connector.sanity.check_dataset(dataset, pipeline, *, sample_percent=0, seed=None, snapshot_at=None)`
@@ -1004,6 +1066,10 @@ rag-connector dataset check --dataset ./my-dataset --connector my-rag \
 rag-connector dataset audit --dataset ./my-dataset --connector my-rag \
   --params '{"endpoint": "..."}' [--label staging] [--host my-app] [--no-record]
 rag-connector dataset audits --dataset ./my-dataset   # one JSON line per audit
+
+# Compare an older Dataset with a newer one of the same documents (another
+# environment, a rebuild, a re-chunk); reads both from disk, records in NEW:
+rag-connector dataset compare ./old-dataset ./new-dataset [--doc-key FIELD]   [--documents] [--no-record]
 
 # Take a NEW Dataset from the instance's corpus as it is now; the source is
 # never changed. --audit cites an audit of the source for the same instance:
