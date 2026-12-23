@@ -114,6 +114,22 @@ def _add_dataset_commands(subparsers: argparse._SubParsersAction) -> None:
                        help="optional random seed to replay a sample")
     check.add_argument("--snapshot-at", default=None,
                        help="optional backend snapshot timestamp (ISO 8601 with timezone)")
+    compare = commands.add_parser(
+        "compare",
+        help="compare an older Dataset with a newer one of the same documents "
+             "(another environment, a rebuild, a re-chunk); reads both from "
+             "disk, needs no connector, records the comparison in the newer one",
+    )
+    compare.add_argument("old", metavar="OLD", help="the older Dataset folder")
+    compare.add_argument("new", metavar="NEW", help="the newer Dataset folder")
+    compare.add_argument("--doc-key", default=None, metavar="FIELD",
+                         help="a field naming a document on both sides "
+                              "(source_file or a metadata key); only breaks "
+                              "a tie the text leaves")
+    compare.add_argument("--no-record", action="store_true",
+                         help="print the comparison without storing it")
+    compare.add_argument("--documents", action="store_true",
+                         help="also print every document that is not same_text")
     audits = commands.add_parser(
         "audits",
         help="list the audits recorded in a Dataset",
@@ -604,6 +620,30 @@ def _audit_brief(summary) -> dict:
     return brief
 
 
+def _run_compare_command(args: argparse.Namespace) -> int:
+    from .compare import compare_datasets, record_comparison
+    from .dataset import read_dataset_folder
+
+    result = compare_datasets(read_dataset_folder(args.old),
+                              read_dataset_folder(args.new),
+                              doc_key=args.doc_key)
+    if not args.no_record:
+        result = record_comparison(args.new, result)
+    s = result.summary
+    printed = {
+        "comparison_id": s["comparison_id"], "verdict": s["verdict"],
+        "old": s["old"]["dataset_id"], "new": s["new"]["dataset_id"],
+        "document_counts": s["document_counts"],
+        "chunk_counts": s["chunk_counts"],
+        "path": str(result.path) if result.path is not None else None,
+    }
+    if args.documents:
+        printed["documents"] = [d for d in s["documents"]
+                                if d["status"] != "same_text"]
+    print(json.dumps(printed, indent=2, sort_keys=True))
+    return 0
+
+
 def _run_audit_command(args: argparse.Namespace) -> int:
     from .audit import audit_dataset, record_audit
     from .dataset import read_dataset_folder
@@ -730,6 +770,9 @@ def _run_dataset_command(args: argparse.Namespace) -> int:
 
     if args.dataset_command == "audit":
         return _run_audit_command(args)
+
+    if args.dataset_command == "compare":
+        return _run_compare_command(args)
 
     if args.dataset_command == "check":
         return _run_check_command(args)
