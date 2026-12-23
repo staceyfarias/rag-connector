@@ -2,6 +2,21 @@
 
 Notable changes to rag-connector. Dates are the day the work landed.
 
+## 0.3.0a4 — 2026-12-22
+
+- **Dataset comparison** (new, `rag_connector.compare`). `compare_datasets`
+  compares an older Dataset with a newer one of the same documents (another
+  environment, an index rebuild, a re-chunk), from disk, with no connector
+  and no network. Chunks match by id, then by exact text when it is
+  unambiguous; documents match by `doc_id`, by their matched chunks, by text
+  containment, and by a caller-named `doc_key` only to break a tie. Each
+  matched document is `same_text`, `rechunked` or `changed`; unmatched ones
+  are `removed`, `added` or `ambiguous`. `record_comparison` stores the
+  result in the newer Dataset under `.rag-connector/comparisons/`, and
+  `list_comparisons` reads them back. Command line:
+  `rag-connector dataset compare OLD NEW [--doc-key FIELD] [--no-record]
+  [--documents]`. See dataset-spec.md, "Comparisons".
+
 ## 0.3.0a3 — 2026-12-02
 
 - **Dataset sync status** (new, independently optional capability,
